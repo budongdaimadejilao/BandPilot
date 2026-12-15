@@ -89,7 +89,12 @@ class QmiBackend(private val ctx: Context) : BandBackend {
         if (!RootShell.isRoot()) return OpResult(false, "无 root")
         val cmds = StringBuilder()
         if (lte.isNotEmpty()) cmds.append("lte ").append(lte.sorted().joinToString(",")).append('\n')
-        if (nr.isNotEmpty()) cmds.append("nr ").append(nr.sorted().joinToString(",")).append('\n')
+        if (nr.isNotEmpty()) {
+            val ns = nr.sorted().joinToString(",")
+            cmds.append("nr ").append(ns).append('\n')
+            cmds.append("sa ").append(ns).append('\n')
+            cmds.append("nsa ").append(ns).append('\n')
+        }
         val out = runQbm(cmds.toString(), 20_000)
         if (out.isBlank()) return OpResult(false, "qbm 无输出（QMI 命令未送达？）")
         val bad = listOf("Invalid LTE list", "Invalid NR list", "Command failed: no reply", "not sent")
