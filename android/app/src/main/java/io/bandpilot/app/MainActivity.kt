@@ -141,7 +141,7 @@ class MainActivity : AppCompatActivity() {
         profile = DeviceProfile(this)
         monitor = CellMonitor(this)
         engine = Engine(this)
-        registry = BackendRegistry(profile)
+        registry = BackendRegistry(profile, applicationContext)
         store = BandStore(this)
         measured = store.loadMeasured()
         strategy = store.strategy
@@ -389,7 +389,7 @@ class MainActivity : AppCompatActivity() {
             ?: list.firstOrNull { probes[it.id]?.available == true }
     }
 
-    private fun canLockBands(): Boolean = probes["at"]?.available == true
+    private fun canLockBands(): Boolean = probes["at"]?.available == true || probes["qmi"]?.available == true
 
     private fun strategyColors(s: LockStrategy): IntArray = when (s) {
         LockStrategy.PEAK -> intArrayOf(palette.accent2, palette.accent3)

@@ -1,5 +1,7 @@
 package io.bandpilot.app.core
 
+import android.content.Context
+
 /**
  * 频段控制后端。不同基带/厂商暴露的入口完全不同，所以做成可插拔：
  * probe() 先自证能力，只有 probe 通过的后端才允许被调用 apply()。
@@ -279,8 +281,12 @@ class ModeBackend : BandBackend {
 /**
  * 后端注册表：按"特异性从高到低"排序，优先用真正能锁频段的后端。
  */
-class BackendRegistry(private val dev: DeviceProfile) {
-    val backends: List<BandBackend> = listOf(AtBackend(dev), ModeBackend())
+class BackendRegistry(private val dev: DeviceProfile, ctx: Context? = null) {
+    val backends: List<BandBackend> = buildList {
+        add(AtBackend(dev))
+        if (ctx != null) add(QmiBackend(ctx))
+        add(ModeBackend())
+    }
 
     val probes: Map<String, ProbeResult> by lazy {
         backends.associate { it.id to runCatching { it.probe() }.getOrElse { ProbeResult(false, it.message ?: "probe 异常") } }
@@ -290,8 +296,8 @@ class BackendRegistry(private val dev: DeviceProfile) {
         backends.firstOrNull { probes[it.id]?.available == true && it.id != "mode" }
             ?: backends.firstOrNull { probes[it.id]?.available == true }
 
-    /** 本机是否具备「频段级」锁定能力（AT 通道）。 */
-    fun canLockBands(): Boolean = probes["at"]?.available == true
+    /** 本机是否具备「频段级」锁定能力（AT 或 QMI 通道）。 */
+    fun canLockBands(): Boolean = probes["at"]?.available == true || probes["qmi"]?.available == true
 }
 
 /**
