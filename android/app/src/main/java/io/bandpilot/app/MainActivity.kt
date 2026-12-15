@@ -141,7 +141,7 @@ class MainActivity : AppCompatActivity() {
         profile = DeviceProfile(this)
         monitor = CellMonitor(this)
         engine = Engine(this)
-        registry = BackendRegistry(profile)
+        registry = BackendRegistry(profile, applicationContext)
         store = BandStore(this)
         measured = store.loadMeasured()
         strategy = store.strategy
@@ -389,7 +389,7 @@ class MainActivity : AppCompatActivity() {
             ?: list.firstOrNull { probes[it.id]?.available == true }
     }
 
-    private fun canLockBands(): Boolean = probes["at"]?.available == true
+    private fun canLockBands(): Boolean = probes["at"]?.available == true || probes["qmi"]?.available == true
 
     private fun strategyColors(s: LockStrategy): IntArray = when (s) {
         LockStrategy.PEAK -> intArrayOf(palette.accent2, palette.accent3)
@@ -781,8 +781,9 @@ class MainActivity : AppCompatActivity() {
         } else if (b == null) {
             chanText = "未探测到可用锁频通道：无 root 或通道被基带占用（仍可观测 + 测速）"
             chanColor = palette.warn
-        } else if (b.id == "at") {
-            chanText = "通道就绪：AT 串口频段级强锁 · 写入后回读校验并等待驻留，失败自动恢复选网"
+        } else if (b.id == "at" || b.id == "qmi") {
+            val chLabel = if (b.id == "qmi") "QMI(QRTR) 频段级强锁" else "AT 串口频段级强锁"
+            chanText = "通道就绪：$chLabel · 写入后回读校验并等待驻留，失败自动恢复选网"
             chanColor = palette.text3
         } else {
             val modeLabel = when {
@@ -1107,7 +1108,7 @@ class MainActivity : AppCompatActivity() {
 
         // 通道能力
         val beCard = card(bottomMargin = 4)
-        beCard.add(cardHeader("锁频通道能力", "频段级强锁需要 AT 通道；制式控制是所有 root 机的保底"))
+        beCard.add(cardHeader("锁频通道能力", "频段级强锁支持 QMI(QRTR) 或 AT 通道；制式控制是所有 root 机的保底"))
         for (b in registry.backends) {
             val p = probes[b.id]
             val ok = p?.available == true
@@ -1438,8 +1439,8 @@ class MainActivity : AppCompatActivity() {
             append("综合评分：").append("%.0f".format(r.finalScore)).append("（容量 ").append(r.baseScore).append(" / 覆盖 ").append(r.cov).append("）\n")
             r.measuredMbps?.let { append("本机实测：").append("%.1f".format(it)).append(" Mbps\n") }
             append("通道：").append(backend?.title ?: "无可用通道")
-            if (backend != null && backend.id != "at") {
-                append("\n注意：本机无 AT 通道，只会切换网络制式，锁不到具体频段。")
+            if (backend != null && backend.id != "at" && backend.id != "qmi") {
+                append("\n注意：本机无 AT/QMI 通道，只会切换网络制式，锁不到具体频段。")
             } else {
                 append("\n写入后会回读校验并等待驻留；未能驻留会自动恢复自动选网。")
             }
@@ -1550,8 +1551,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun sweep() {
         val b = backendOrWarn() ?: return
-        if (b.id != "at") {
-            appendLog("本机没有 AT 频段通道，无法逐频段锁定测速。请改用「被动观测 90 秒」或「厂商工程模式」。")
+        if (b.id != "at" && b.id != "qmi") {
+            appendLog("本机没有 AT/QMI 频段通道，无法逐频段锁定测速。请改用「被动观测 90 秒」或「厂商工程模式」。")
             return
         }
         val recs = engine.recommend(tables, carrier, cells, strategy, measured)
